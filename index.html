@@ -310,6 +310,27 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
  };
  const reportRowsForDay=day=>checks.filter(c=>historyDayKey(c)===day&&reportHasDamage(c)).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
  const reportColor=m=>/^#[0-9a-fA-F]{6}$/.test(m.color||'')?m.color:({'cassé':'#ef2929','rayé':'#eab308','manquant':'#22c55e','non fonctionnel':'#111827'}[m.type]||'#64748b');
+ const reportImageCache=new Map();
+ async function embedReportImage(src){
+  if(!src||/^data:/i.test(src)||reportImageCache.has(src))return reportImageCache.get(src)||src;
+  try{
+   const response=await fetch(src,{mode:'cors',cache:'force-cache'});
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const blob=await response.blob();
+   const dataUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(reader.error||new Error('Lecture image impossible'));
+    reader.readAsDataURL(blob);
+   });
+   reportImageCache.set(src,dataUrl);
+   return dataUrl;
+  }catch(error){
+   console.warn('Image non intégrée au rapport :',src,error);
+   reportImageCache.set(src,src);
+   return src;
+  }
+ }
  function buildDailyReport(day){
    const rows=reportRowsForDay(day);
    const detail=rows.map((c,index)=>{
@@ -320,7 +341,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
      const views=Object.keys(reportLabels).map(view=>{
        const vm=marks.filter(m=>m.view===view);
        if(!vm.length)return '';
-       const src=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
+       const originalSrc=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';const src=reportImageCache.get(originalSrc)||originalSrc;
        const pins=vm.map(m=>'<circle cx="'+Math.max(0,Math.min(500,Number(m.x)||0))+'" cy="'+Math.max(0,Math.min(340,Number(m.y)||0))+'" r="10" fill="'+reportColor(m)+'" stroke="#fff" stroke-width="2"/>').join('');
        return '<section><h4>'+reportLabels[view]+'</h4>'+(src?'<div class="vehicle-view"><img src="'+reportEscape(src)+'" alt="'+reportLabels[view]+'"><svg viewBox="0 0 500 340">'+pins+'</svg></div>':'<p>Visuel du véhicule non disponible pour cette vue.</p>')+'</section>';
      }).join('');
@@ -333,6 +354,16 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
  window.shareDailyReport=async function(day){
    const rows=reportRowsForDay(day);
    if(!rows.length){alert('Aucun dégât déclaré à envoyer pour cette journée.');return}
+   for(const c of rows){
+    const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));
+    const modelViews=photos[v?.model||'']||{};
+    const marks=reportMarks(c);
+    for(const view of Object.keys(reportLabels)){
+     if(!marks.some(m=>m.view===view))continue;
+     const src=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
+     if(src)await embedReportImage(src);
+    }
+   }
    const html=buildDailyReport(day);
    const safeDay=String(day).replace(/[^0-9-]/g,'_');
    const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
