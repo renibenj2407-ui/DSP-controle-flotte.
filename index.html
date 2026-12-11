@@ -118,28 +118,41 @@ async function resolveCheckPhoto(photoUrl,checkId){
  return data.signedUrl;
 }
 
-let loadingData=false;
+let loadingData=false,loadingDataAgain=false,loadDataPromise=null;
 async function loadData(){
-  if(loadingData)return;
-  loadingData=true;
-  const historyBox=$('globalHistory');
-  if(historyBox)historyBox.textContent='Chargement des données…';
-  try{
-    if(!window.supabase||!window.supabase.createClient)throw new Error('Bibliothèque Supabase indisponible.');
-    const v=await sb.from('vehicles').select('*');
-    if(v.error)throw new Error('TABLE vehicles — code '+(v.error.code||'inconnu')+' — '+(v.error.message||'Erreur de lecture')+' — '+(v.error.details||''));
-    const c=await sb.from('checks').select('*');
-    if(c.error)throw new Error('TABLE checks — code '+(c.error.code||'inconnu')+' — '+(c.error.message||'Erreur de lecture')+' — '+(c.error.details||''));
-    vehicles=v.data||[];
-    checks=await Promise.all((c.data||[]).map(async row=>({...row,vehicleId:row.vehicle_id,date:row.check_date,inspector:row.inspector,driver:row.driver,marks:row.marks||[],cleanStatus:row.clean_status,cleanNote:row.clean_note,photo:await resolveCheckPhoto(row.photo_url,row.id)})));
-    renderVehicles();renderGlobalHistory();updateStats();wireStatsClicks();
-  }catch(err){
-    const detail=String(err?.message||err||'Erreur inconnue');
-    if(historyBox)historyBox.innerHTML='<div class="status">Chargement impossible : '+esc(detail)+'<p><button type="button" onclick="loadData()">Réessayer</button></p><small>Le compte est connecté, mais les tables ou leurs autorisations doivent être vérifiées.</small></div>';
-    console.error('Supabase loadData error',err);
-  }finally{
-    loadingData=false;
-  }
+  if(loadDataPromise){loadingDataAgain=true;return loadDataPromise;}
+  loadDataPromise=(async()=>{
+    do{
+      loadingDataAgain=false;
+      loadingData=true;
+      const historyBox=$('globalHistory');
+      if(historyBox)historyBox.textContent='Chargement des données…';
+      try{
+        if(!window.supabase||!window.supabase.createClient)throw new Error('Bibliothèque Supabase indisponible.');
+        const v=await sb.from('vehicles').select('*').order('id',{ascending:true});
+        if(v.error)throw new Error('TABLE vehicles — code '+(v.error.code||'inconnu')+' — '+(v.error.message||'Erreur de lecture')+' — '+(v.error.details||''));
+        const checkRows=[];
+        const pageSize=500;
+        for(let from=0;;from+=pageSize){
+          const page=await sb.from('checks').select('*').order('id',{ascending:true}).range(from,from+pageSize-1);
+          if(page.error)throw new Error('TABLE checks — code '+(page.error.code||'inconnu')+' — '+(page.error.message||'Erreur de lecture')+' — '+(page.error.details||''));
+          const rows=page.data||[];
+          checkRows.push(...rows);
+          if(rows.length<pageSize)break;
+        }
+        vehicles=v.data||[];
+        checks=await Promise.all(checkRows.map(async row=>({...row,vehicleId:row.vehicle_id,date:row.check_date,inspector:row.inspector,driver:row.driver,marks:row.marks||[],cleanStatus:row.clean_status,cleanNote:row.clean_note,photo:await resolveCheckPhoto(row.photo_url,row.id)})));
+        renderVehicles();renderGlobalHistory();updateStats();wireStatsClicks();
+      }catch(err){
+        const detail=String(err?.message||err||'Erreur inconnue');
+        if(historyBox)historyBox.innerHTML='<div class="status">Chargement impossible : '+esc(detail)+'<p><button type="button" onclick="loadData()">Réessayer</button></p><small>Les données précédemment chargées sont conservées. Vérifie la connexion et les autorisations Supabase.</small></div>';
+        console.error('Supabase loadData error',err);
+      }finally{
+        loadingData=false;
+      }
+    }while(loadingDataAgain);
+  })();
+  try{return await loadDataPromise;}finally{loadDataPromise=null;}
 }
 function openVehicleForm(){$('addVehiclePane').classList.remove('hidden');$('addVehiclePane').scrollIntoView({behavior:'smooth'});$('vehicleName').focus()}
 function closeVehicleForm(){$('addVehiclePane').classList.add('hidden');editingVehicleId=null;$('addVehicle').textContent='Ajouter à la flotte';$('addVehiclePane').querySelector('h2').textContent='Ajouter un véhicule';$('addVehiclePane').scrollIntoView({behavior:'smooth',block:'start'})}
@@ -164,7 +177,26 @@ function updateStats(){$('total').textContent=vehicles.length;$('checked').textC
 let dailyDraft={},detailReturnTo='home';window.startCheck=function(){if(!vehicles.length){alert('Aucun véhicule dans la flotte. Ajoute d’abord un véhicule.');return}$('detail').classList.add('hidden');$('home').classList.add('hidden');$('dailyPane').classList.remove('hidden');$('checkDate').textContent='Date : '+today();dailyDraft={};const doneToday=new Set(checks.filter(c=>String(c.date)===String(today())).map(c=>String(c.vehicleId??c.vehicle_id)));const pendingVehicles=vehicles.filter(v=>!doneToday.has(String(v.id)));$('dailyList').innerHTML=pendingVehicles.map(v=>{dailyDraft[v.id]='À contrôler';return `<div class="veh" data-vehicle-id="${v.id}"><b>${esc(v.name)}</b> — ${esc(v.plate||'')}<label>État du contrôle</label><select onchange="dailyDraft[${v.id}]=this.value"><option selected>À contrôler</option><option>OK</option><option>Dégâts</option></select><button type="button" class="secondary" onclick="openDetail(${v.id})">Fiche détaillée / dégâts</button></div>`}).join('')||'<div class="panel muted">Tous les véhicules ont déjà été contrôlés aujourd’hui. La liste sera renouvelée demain.</div>';$('dailyPane').scrollIntoView({behavior:'smooth',block:'start'})};
 function closeDaily(){$('dailyPane').classList.add('hidden');$('home').classList.remove('hidden');$('home').scrollIntoView({behavior:'smooth',block:'start'})}
 $('startCheckBtn').addEventListener('click',()=>window.startCheck());
-async function saveDailyChecks(){let who=$('dailyInspector').value.trim();if(!who){alert('Indique le nom du DSP.');return}let driver=$('dailyDriver').value.trim();if(!driver){alert('Le nom du chauffeur est obligatoire.');$('dailyDriver').focus();return}for(const v of vehicles){let status=dailyDraft[v.id];if(!status||status==='À contrôler')continue;let payload={id:Date.now()+Number(v.id),vehicle_id:v.id,check_date:today(),inspector:who,driver:driver,status,notes:'',marks:[],clean_status:'',clean_note:'',photo_url:null};let r=await sb.from('checks').insert(payload);if(r.error){alert('Erreur : '+r.error.message);return}}$('dailyPane').classList.add('hidden');await loadData();alert('Contrôles du jour enregistrés.')}
+async function saveDailyChecks(){
+  const who=$('dailyInspector').value.trim();
+  if(!who){alert('Indique le nom du DSP.');return}
+  const driver=$('dailyDriver').value.trim();
+  if(!driver){alert('Le nom du chauffeur est obligatoire.');$('dailyDriver').focus();return}
+  const selected=vehicles.filter(v=>dailyDraft[v.id]&&dailyDraft[v.id]!=='À contrôler');
+  if(!selected.length){alert('Aucun véhicule contrôlé : sélectionne OK ou Dégâts avant de valider.');return}
+  const createdAt=Date.now();
+  const payloads=selected.map((v,index)=>({id:createdAt+index,vehicle_id:v.id,check_date:today(),inspector:who,driver:driver,status:dailyDraft[v.id],notes:'',marks:[],clean_status:'',clean_note:'',photo_url:null}));
+  const r=await sb.from('checks').insert(payloads).select('id');
+  if(r.error){alert('Enregistrement impossible : '+r.error.message);return}
+  if(!r.data||r.data.length!==payloads.length){
+    await loadData();
+    alert('Enregistrement incomplet : '+(r.data?.length||0)+' contrôle(s) confirmé(s) sur '+payloads.length+'. Vérifie l’historique avant de recommencer.');
+    return;
+  }
+  await loadData();
+  $('dailyPane').classList.add('hidden');
+  alert(payloads.length+' contrôle(s) du jour enregistré(s) et rechargé(s).');
+}
 function renderVehicles(){$('vehicleList').innerHTML=vehicles.filter(v=>(v.name+' '+(v.plate||'')).toLowerCase().includes(($('search')?.value||'').toLowerCase())).map(v=>`<div class="item" style="cursor:pointer" onclick="showVehicleHistory(${v.id})"><div><h3>${esc(v.name)}</h3><div class="muted">${esc(v.plate||'Plaque non renseignée')} · ${esc(modelName(v.model))}</div><small>Toucher pour consulter l’historique des contrôles et des dégâts</small></div><div class="top-actions"><button onclick="event.stopPropagation();openDetail(${v.id})">Faire un contrôle</button><button class="secondary" onclick="event.stopPropagation();editVehicle(${v.id})">Modifier</button><button class="danger" onclick="event.stopPropagation();deleteVehicle(${v.id})">Supprimer</button></div></div>`).join('')||'<div class="panel muted">Aucun véhicule ajouté. Commencez par ajouter votre premier véhicule.</div>'}
 $('addVehicle').onclick=async()=>{let name=$('vehicleName').value.trim(),plate=$('vehiclePlate').value.trim(),model=$('vehicleModel').value;if(!name){alert('Saisis le nom du véhicule.');return}let payload={name,plate,model};let res=editingVehicleId?await sb.from('vehicles').update(payload).eq('id',editingVehicleId):await sb.from('vehicles').insert({...payload,id:Date.now()});if(res.error){alert(res.error.message);return}editingVehicleId=null;$('addVehicle').textContent='Ajouter à la flotte';$('addVehiclePane').querySelector('h2').textContent='Ajouter un véhicule';$('vehicleName').value='';$('vehiclePlate').value='';$('addVehiclePane').classList.add('hidden');await loadData()};
 window.editVehicle=id=>{let v=vehicles.find(x=>String(x.id)===String(id));if(!v)return;editingVehicleId=v.id;$('addVehiclePane').classList.remove('hidden');$('addVehiclePane').querySelector('h2').textContent='Modifier un véhicule';$('vehicleName').value=v.name;$('vehiclePlate').value=v.plate||'';$('vehicleModel').value=v.model||'primastar';$('addVehicle').textContent='Enregistrer les modifications';$('addVehiclePane').scrollIntoView({behavior:'smooth',block:'start'})};window.deleteVehicle=async id=>{if(!confirm('Supprimer ce véhicule ? Les contrôles historiques restent conservés.'))return;let r=await sb.from('vehicles').delete().eq('id',id);if(r.error)alert(r.error.message);else await loadData()};
