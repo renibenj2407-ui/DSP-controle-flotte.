@@ -12,15 +12,9 @@
   "icons": [
     {
       "src": "file_0000000095fc81f492350b9a62299d30.png",
-      "sizes": "any",
+      "sizes": "1254x1254",
       "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icons/dsp-control-flotte.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
