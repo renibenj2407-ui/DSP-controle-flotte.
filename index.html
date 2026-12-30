@@ -254,14 +254,18 @@ function renderGlobalHistory(){
 window.openHistoryDay=function(day){
  const arr=checks.filter(c=>historyDayKey(c)===day).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))||Number(b.id)-Number(a.id));
  $('globalHistory').innerHTML='<button type="button" class="secondary" onclick="renderGlobalHistory()">← Toutes les journées</button><h2>Contrôles du '+esc(formatHistoryDate(day))+'</h2><p class="muted">'+arr.length+' contrôle'+(arr.length>1?'s':'')+', tous véhicules confondus.</p>'+arr.map(c=>{const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));return '<button type="button" class="history-item" style="display:block;width:100%;text-align:left;margin:10px 0;cursor:pointer" onclick="openHistoryCheck(\''+esc(c.id)+'\')"><b>'+esc(v?.name||'Véhicule supprimé')+' · '+esc(c.status||'—')+'</b><div class="muted">'+esc(v?.plate||'')+' · DSP '+esc(c.inspector||'—')+' · Conducteur '+esc(c.driver||'—')+'</div>'+(c.notes?'<p>'+esc(formatCheckNotes(c.notes))+'</p>':'')+'<span class="muted">Consulter le contrôle complet →</span></button>'}).join('')||'<p class="muted">Aucun contrôle pour cette journée.</p>';
- const box=$('globalHistory');
- const btn=document.createElement('button');
- btn.id='shareDailyReportBtn';btn.type='button';
- btn.style.cssText='display:block;width:100%;margin:14px 0;padding:14px;font-weight:800;background:#123b68;color:#fff;border-radius:10px';
- btn.textContent='✉️ Envoyer les dégâts du jour par e-mail';
- btn.onclick=()=>window.shareDailyReport(day);
- const heading=box.querySelector('h2');
- if(heading)heading.insertAdjacentElement('afterend',btn);else box.prepend(btn);
+};
+const originalOpenHistoryDay=window.openHistoryDay;
+window.openHistoryDay=function(day){
+  originalOpenHistoryDay(day);
+  const box=document.getElementById('globalHistory');
+  if(!box||box.querySelector('#shareDailyReportBtn'))return;
+  const btn=document.createElement('button');
+  btn.id='shareDailyReportBtn';btn.type='button';btn.style.cssText='display:block;width:100%;margin:14px 0;padding:14px;font-weight:800;background:#123b68;color:#fff;border-radius:10px';
+  btn.textContent='✉️ Envoyer les dégâts du jour par e-mail';
+  btn.onclick=()=>window.shareDailyReport(day);
+  const heading=box.querySelector('h2');
+  if(heading)heading.insertAdjacentElement('afterend',btn);else box.prepend(btn);
 };
 function renderHistoryMarks(c,model){
  const marks=Array.isArray(c.marks)?c.marks:[];
