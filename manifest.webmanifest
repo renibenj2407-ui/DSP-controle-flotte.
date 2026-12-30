@@ -8,13 +8,13 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#07111f",
-  "theme_color": "#17243d",
+  "background_color": "#020a1d",
+  "theme_color": "#020a1d",
   "icons": [
     {
-      "src": "./icons/dsp-launch-rounded.svg?v=3",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
+      "src": "./file_00000000f0cc9243a18690ac8a4a2378.png?v=4",
+      "sizes": "any",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
