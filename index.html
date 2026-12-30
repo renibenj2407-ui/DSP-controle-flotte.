@@ -88,6 +88,7 @@ async function compressCheckPhoto(file){
   img.src=objectUrl;
  });
 }
+// CORRECTION 30/12/2026 : aucune limite de 4 Mo avant compression ; les photos sont compressées avant l'envoi.
 async function uploadCheckPhoto(file,checkId){
  const compressed=await compressCheckPhoto(file);
  const {data:{user},error:userError}=await sb.auth.getUser();
