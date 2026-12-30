@@ -172,6 +172,16 @@ window.showStatDetails=function(type){
  const arr=checks.filter(c=>c.date===today()&&(type==="checks"||c.status==="Dégâts"||(c.marks||[]).length>0));
  const box=$("globalHistory");box.innerHTML="";
  const h=document.createElement("h2");h.textContent=type==="checks"?"Contrôles du jour":"Anomalies et dégâts du jour";box.appendChild(h);
+ if(type==="issues"){
+  const share=document.createElement("button");
+  share.id="shareDailyReportBtn";
+  share.type="button";
+  share.className="secondary";
+  share.textContent="✉️ Envoyer les dégâts du jour par e-mail";
+  share.style.margin="8px 0 12px";
+  share.onclick=()=>window.shareDailyReport(today());
+  box.appendChild(share);
+ }
  const back=document.createElement("button");back.className="secondary";back.textContent="Toutes les journées";back.onclick=renderGlobalHistory;box.appendChild(back);
  if(!arr.length){const p=document.createElement("p");p.textContent="Aucun résultat pour aujourd’hui.";box.appendChild(p);return}
  arr.forEach(c=>{const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));const b=document.createElement("button");b.type="button";b.className="history-item";b.style.display="block";b.style.width="100%";b.style.textAlign="left";b.textContent=(v?.name||"Véhicule supprimé")+" · "+(c.status||"")+" — DSP "+(c.inspector||"—")+" — "+(c.marks||[]).map(m=>m.type).join(", ");b.onclick=()=>openHistoryCheck(c.id);box.appendChild(b)});
@@ -465,32 +475,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
    }).join('');
    const issues=rows.length;
    return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport dégâts Multicourses — '+reportEscape(formatHistoryDate(day))+'</title><style>body{font:15px Arial,sans-serif;color:#172033;line-height:1.5;margin:24px auto;padding:0 16px;max-width:900px}h1,h2{color:#12315d}article{border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:20px 0;page-break-inside:avoid}h3{margin-bottom:5px;color:#244b77}h4{margin:10px 0}.vehicle-view{position:relative;width:100%;max-width:500px;aspect-ratio:500/340;background:#f1f5f9}.vehicle-view img,.vehicle-view svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vehicle-view svg{pointer-events:none}li{margin:6px 0}li i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}.attached{display:block;max-width:100%;height:auto;border-radius:8px}@media print{body{margin:0}article{break-inside:avoid}}</style></head><body><h1>Multicourses — Rapport journalier des dégâts</h1><p><b>Date :</b> '+reportEscape(formatHistoryDate(day))+'</p><p><b>Déclarations de dégâts du jour :</b> '+issues+'</p>'+(detail||'<p>Aucun dégât déclaré pour cette journée.</p>')+'<footer><hr><p>Rapport généré depuis DSP — Contrôle de flotte.</p></footer>\n
-<script id="dsp-daily-issues-email">
-(function(){
- const originalShowStatDetails=window.showStatDetails;
- if(typeof originalShowStatDetails!=='function')return;
- window.showStatDetails=function(type){
-  originalShowStatDetails.apply(this,arguments);
-  if(type!=='issues')return;
-  const box=document.getElementById('globalHistory');
-  if(!box)return;
-  const existing=box.querySelector('#shareDailyReportBtn');
-  if(existing)existing.remove();
-  const button=document.createElement('button');
-  button.id='shareDailyReportBtn';
-  button.type='button';
-  button.style.cssText='display:block;width:100%;margin:12px 0';
-  button.textContent='✉️ Envoyer les dégâts du jour par e-mail';
-  button.onclick=function(){
-   if(typeof window.shareDailyReport==='function'&&typeof today==='function')window.shareDailyReport(today());
-   else alert('La fonction de rapport e-mail n’est pas disponible. Recharge l’application.');
-  };
-  const heading=box.querySelector('h2');
-  if(heading)heading.insertAdjacentElement('afterend',button);
-  else box.prepend(button);
- };
-})();
-</script>
+</body></html>';
 </body></html>';
  }
  window.shareDailyReport=async function(day){
