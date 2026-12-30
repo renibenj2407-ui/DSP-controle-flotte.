@@ -12,7 +12,7 @@
   "theme_color": "#17243d",
   "icons": [
     {
-      "src": "./icons/dsp-launch-rounded.svg",
+      "src": "./icons/dsp-launch-rounded.svg?v=3",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any"
