@@ -53,8 +53,9 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-ra
 </section>
 <div id="detail" class="panel hidden"></div>
 <section id="dailyPane" class="panel hidden"><h2>Contrôle quotidien</h2><div class="muted" id="checkDate"></div><label>Nom du DSP qui effectue le contrôle *</label><input id="dailyInspector" placeholder="Votre nom" required><label>Nom du chauffeur *</label><input id="dailyDriver" placeholder="Nom et prénom du chauffeur" required autocomplete="name"><div id="dailyList" class="list"></div><div class="actions"><button onclick="saveDailyChecks()">Enregistrer les contrôles du jour</button><button class="secondary" onclick="closeDaily()">Retour</button></div></section>
-</section></main><div class="foot">DSP — Contrôle flotte</div><script>const SUPABASE_URL='https://ibvytlkuzhfsgtznwfix.supabase.co';
-const SUPABASE_KEY='sb_publishable_kZHkPTuo-yRHMdYIgTYu3g_Jk83bLAG';
+</section></main><div class="foot">DSP — Contrôle flotte</div><script>const IS_DSP_TEST_HOST=/(^|\\.)dsp-control-flotte-v3-preview\\.netlify\\.app$/i.test(window.location.hostname);
+const SUPABASE_URL=IS_DSP_TEST_HOST?'https://aqnhaqjxjvvlobhktlvn.supabase.co':'https://ibvytlkuzhfsgtznwfix.supabase.co';
+const SUPABASE_KEY=IS_DSP_TEST_HOST?'sb_publishable_KcR72D7D0XYXG8nmHabetA_PPFekKWm':'sb_publishable_kZHkPTuo-yRHMdYIgTYu3g_Jk83bLAG';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function formatCheckNotes(value){const raw=String(value||'');const match=raw.match(/\[\[DSP_TYRES\|([A-Z=;]+)\]\]/);const clean=raw.replace(/\n?\[\[DSP_TYRES\|[A-Z=;]+\]\]/,'').trim();if(!match)return clean;const labels={AVG:'Avant gauche',AVD:'Avant droit',ARG:'Arrière gauche',ARD:'Arrière droit'},states={B:'Bon état',A:'Abîmé',U:'Usé',C:'À changer'};const details=match[1].split(';').map(part=>{const [key,code]=part.split('=');return labels[key]+' : '+(states[code]||'Non renseigné')}).filter(Boolean).join(' · ');return (clean?clean+' — ':'')+'Pneus : '+details;}
@@ -189,7 +190,7 @@ async function saveDailyChecks(){
   const selected=vehicles.filter(v=>dailyDraft[v.id]&&dailyDraft[v.id]!=='À contrôler');
   if(!selected.length){alert('Aucun véhicule contrôlé : sélectionne OK ou Dégâts avant de valider.');return}
   const createdAt=Date.now();
-  const payloads=selected.map((v,index)=>({id:createdAt+index,vehicle_id:v.id,check_date:today(),inspector:who,driver:driver,status:dailyDraft[v.id],notes:'[[DSP_TYRES|AVG='+dailyTires[v.id].AVG+';AVD='+dailyTires[v.id].AVD+';ARG='+dailyTires[v.id].ARG+';ARD='+dailyTires[v.id].ARD+']] ',marks:[],clean_status:'',clean_note:'',photo_url:null}));
+  const payloads=selected.map((v,index)=>({id:createdAt+index,vehicle_id:v.id,check_date:today(),inspector:who,driver:driver,status:dailyDraft[v.id],notes:'[[DSP_TYRES|AVG='+dailyTires[v.id].AVG+';AVD='+dailyTires[v.id].AVD+';ARG='+dailyTires[v.id].ARG+';ARD='+dailyTires[v.id].ARD+']] ',marks:(dailyDraft[v.id]==='Dégâts'&&window.dailyDamageDetails&&window.dailyDamageDetails[v.id]?[Object.assign({type:'Dégât signalé',view:'non précisée',x:null,y:null,color:'#dc2626'},window.dailyDamageDetails[v.id])]:[]),clean_status:'',clean_note:'',photo_url:null}));
   const r=await sb.from('checks').insert(payloads).select('id');
   if(r.error){alert('Enregistrement impossible : '+r.error.message);return}
   if(!r.data||r.data.length!==payloads.length){
@@ -327,7 +328,8 @@ window.renderHistoryCheckView = function(id, view){
  const marks=(c.marks||[]).filter(m=>m.view===selected);
  const pins=marks.map(m=>'<circle cx="'+Math.max(0,Math.min(500,Number(m.x)||0))+'" cy="'+Math.max(0,Math.min(340,Number(m.y)||0))+'" r="10" fill="'+(/^#[0-9a-fA-F]{6}$/.test(m.color||'')?m.color:({'cassé':'#ef2929','rayé':'#eab308','manquant':'#22c55e','non fonctionnel':'#111827'}[m.type]||'#64748b'))+'" stroke="#fff" stroke-width="2"/>').join('');
  const tabs=Object.keys(labels).map(k=>'<button type="button" class="'+(k===selected?'':'secondary')+'" onclick="renderHistoryCheckView(\''+String(id).replace(/'/g,'\\\'')+'\',\''+k+'\')">'+labels[k]+'</button>').join('');
- const details=marks.length?marks.map(m=>'<li><b>'+esc(m.type||'Défaut')+'</b> — '+esc(labels[m.view]||m.view||'Vue non précisée')+' · position '+Math.round(Number(m.x)||0)+', '+Math.round(Number(m.y)||0)+'</li>').join(''):'<li>Aucun repère enregistré sur cette vue.</li>';
+ const details=marks.length?marks.map(m=>'<li><b>'+esc(m.type||'Défaut')+'</b> — '+esc(labels[m.view]||m.view||'Vue non précisée')+(Number.isFinite(Number(m.x))&&m.x!==null?' · position '+Math.round(Number(m.x))+', '+Math.round(Number(m.y)||0):'')+'</li>').join(''):'<li>Aucun repère enregistré sur cette vue.</li>';
+ const allDamageDetails=(Array.isArray(c.marks)?c.marks:[]).filter(m=>m.damageLocation||m.damageDate||m.damageTime).map(m=>'<li><b>'+esc(m.type||'Dégât')+'</b> — lieu : '+esc(m.damageLocation||'—')+' · date : '+esc(formatHistoryDate(m.damageDate)||'—')+' · heure : '+esc(m.damageTime||'—')+'</li>').join('');
  $('globalHistory').innerHTML=
  '<button type="button" class="secondary" onclick="openHistoryDay(\''+esc(historyDayKey(c))+'\')">← Retour aux contrôles du jour</button>'+
  '<h2>Contrôle complet — consultation</h2>'+
@@ -339,7 +341,7 @@ window.renderHistoryCheckView = function(id, view){
  '<div class="drawing" style="position:relative;width:100%;aspect-ratio:500/340;min-height:220px;background:#f1f5f9;overflow:hidden;display:flex;align-items:center;justify-content:center">'+
  (src?'<div style="position:relative;width:100%;height:100%;'+("")+'"><img src="'+esc(src)+'" alt="'+esc(labels[selected])+'" style="width:100%;height:100%;object-fit:contain"><svg viewBox="0 0 500 340" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'+pins+'</svg></div>':'<p class="muted">Schéma/photo non disponible pour cette vue de ce modèle.</p>')+
  '</div><h3>Repères de cette vue</h3><ul>'+details+'</ul>'+
- '<h3>Observations</h3><p>'+(c.notes?esc(formatCheckNotes(c.notes)):'Aucune observation.')+'</p>'+
+ '<h3>Détails obligatoires des dégâts</h3>'+(allDamageDetails?'<ul>'+allDamageDetails+'</ul>':'<p>Aucun détail complémentaire renseigné.</p>')+'<h3>Observations</h3><p>'+(c.notes?esc(formatCheckNotes(c.notes)):'Aucune observation.')+'</p>'+
  '<h3>Propreté</h3><p><b>État :</b> '+esc(c.cleanStatus||'—')+'</p><p><b>Commentaire :</b> '+(c.cleanNote?esc(c.cleanNote):'Aucun commentaire.')+'</p>'+
  (c.photo?'<h3>Photo jointe au contrôle</h3><img src="'+esc(c.photo)+'" alt="Photo du contrôle" style="display:block;width:100%;max-width:600px;border-radius:10px">':'')+
  '<p class="muted small">Consultation uniquement : les données de ce contrôle ne peuvent pas être modifiées depuis l’historique.</p></div>';
@@ -436,11 +438,149 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
        const pins=vm.map(m=>'<circle cx="'+Math.max(0,Math.min(500,Number(m.x)||0))+'" cy="'+Math.max(0,Math.min(340,Number(m.y)||0))+'" r="10" fill="'+reportColor(m)+'" stroke="#fff" stroke-width="2"/>').join('');
        return '<section><h4>'+reportLabels[view]+'</h4>'+(src?'<div class="vehicle-view"><img src="'+reportEscape(src)+'" alt="'+reportLabels[view]+'"><svg viewBox="0 0 500 340">'+pins+'</svg></div>':'<p>Visuel du véhicule non disponible pour cette vue.</p>')+'</section>';
      }).join('');
-     const markList=marks.length?'<ul>'+marks.map(m=>'<li><i style="background:'+reportColor(m)+'"></i><b>'+reportEscape(m.type||'Défaut')+'</b> — '+reportEscape(reportLabels[m.view]||m.view||'Vue non précisée')+' — position '+Math.round(Number(m.x)||0)+', '+Math.round(Number(m.y)||0)+'</li>').join('')+'</ul>':'<p>Aucun repère de défaut enregistré.</p>';
+     const markList=marks.length?'<ul>'+marks.map(m=>'<li><i style="background:'+reportColor(m)+'"></i><b>'+reportEscape(m.type||'Défaut')+'</b> — '+reportEscape(reportLabels[m.view]||m.view||'Vue non précisée')+(Number.isFinite(Number(m.x))&&m.x!==null?' — position '+Math.round(Number(m.x))+', '+Math.round(Number(m.y)||0):'')+(m.damageLocation?' — <b>Lieu :</b> '+reportEscape(m.damageLocation):'')+(m.damageDate?' — <b>Date :</b> '+reportEscape(formatHistoryDate(m.damageDate)):'')+(m.damageTime?' — <b>Heure :</b> '+reportEscape(m.damageTime):'')+'</li>').join('')+'</ul>':'<p>Aucun repère de défaut enregistré.</p>';
      return '<article><h2>Contrôle '+(index+1)+' — '+reportEscape(v?.name||'Véhicule supprimé')+'</h2><p><b>Immatriculation :</b> '+reportEscape(v?.plate||'Non renseignée')+' · <b>Modèle :</b> '+reportEscape(modelName(model))+'</p><p><b>Résultat :</b> '+reportEscape(c.status||'—')+' · <b>DSP :</b> '+reportEscape(c.inspector||'—')+' · <b>Chauffeur :</b> '+reportEscape(c.driver||'—')+'</p><h3>Observations</h3><p>'+reportEscape(window.cleanRepairNotes?window.cleanRepairNotes(c.notes):c.notes||'Aucune observation.')+'</p><h3>Repères de défauts ('+marks.length+')</h3>'+markList+(views?'<h3>Vues avec repères positionnés</h3>'+views:'')+(c.photo?'<h3>Photo jointe</h3><p><a href="'+reportEscape(c.photo)+'">Ouvrir la photo du contrôle</a></p><img class="attached" src="'+reportEscape(c.photo)+'" alt="Photo jointe">':'<p>Aucune photo jointe.</p>')+'</article>';
    }).join('');
    const issues=rows.length;
-   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport dégâts Multicourses — '+reportEscape(formatHistoryDate(day))+'</title><style>body{font:15px Arial,sans-serif;color:#172033;line-height:1.5;margin:24px auto;padding:0 16px;max-width:900px}h1,h2{color:#12315d}article{border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:20px 0;page-break-inside:avoid}h3{margin-bottom:5px;color:#244b77}h4{margin:10px 0}.vehicle-view{position:relative;width:100%;max-width:500px;aspect-ratio:500/340;background:#f1f5f9}.vehicle-view img,.vehicle-view svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vehicle-view svg{pointer-events:none}li{margin:6px 0}li i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}.attached{display:block;max-width:100%;height:auto;border-radius:8px}@media print{body{margin:0}article{break-inside:avoid}}</style></head><body><h1>Multicourses — Rapport journalier des dégâts</h1><p><b>Date :</b> '+reportEscape(formatHistoryDate(day))+'</p><p><b>Déclarations de dégâts du jour :</b> '+issues+'</p>'+(detail||'<p>Aucun dégât déclaré pour cette journée.</p>')+'<footer><hr><p>Rapport généré depuis DSP — Contrôle de flotte.</p></footer>\n</body></html>';
+   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport dégâts Multicourses — '+reportEscape(formatHistoryDate(day))+'</title><style>body{font:15px Arial,sans-serif;color:#172033;line-height:1.5;margin:24px auto;padding:0 16px;max-width:900px}h1,h2{color:#12315d}article{border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:20px 0;page-break-inside:avoid}h3{margin-bottom:5px;color:#244b77}h4{margin:10px 0}.vehicle-view{position:relative;width:100%;max-width:500px;aspect-ratio:500/340;background:#f1f5f9}.vehicle-view img,.vehicle-view svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vehicle-view svg{pointer-events:none}li{margin:6px 0}li i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}.attached{display:block;max-width:100%;height:auto;border-radius:8px}@media print{body{margin:0}article{break-inside:avoid}}</style></head><body><h1>Multicourses — Rapport journalier des dégâts</h1><p><b>Date :</b> '+reportEscape(formatHistoryDate(day))+'</p><p><b>Déclarations de dégâts du jour :</b> '+issues+'</p>'+(detail||'<p>Aucun dégât déclaré pour cette journée.</p>')+'<footer><hr><p>Rapport généré depuis DSP — Contrôle de flotte.</p></footer>\n
+<script id="dsp-damage-details-required">
+(function(){
+  window.dailyDamageDetails={};
+  const labels={avant:'Avant',arriere:'Arrière',gauche:'Côté gauche',droite:'Côté droit',cabine:'Cabine','non précisée':'Vue non précisée'};
+  const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const localTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+  function openDamageDetailModal(existing){
+    existing=existing||{};
+    return new Promise(resolve=>{
+      const overlay=document.createElement('div');
+      overlay.id='dspDamageModal';
+      overlay.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(8,18,35,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+      overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="dspDamageTitle" style="width:min(100%,520px);background:#fff;border:3px solid #b91c1c;border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.4);overflow:hidden"><header style="background:#991b1b;color:#fff;padding:16px 18px"><div style="font-size:12px;font-weight:800;letter-spacing:1px">DÉCLARATION OBLIGATOIRE</div><h2 id="dspDamageTitle" style="margin:5px 0 0;font-size:21px;color:#fff">Préciser le dégât</h2></header><div style="padding:18px"><p style="margin:0 0 12px;color:#334155">Chaque dégât doit être identifié séparément. Renseigne le lieu exact, la date et l’heure du constat avant de continuer.</p><label for="dspDamageLocation">Lieu précis du dégât *</label><input id="dspDamageLocation" required maxlength="180" placeholder="Ex. porte latérale droite, pare-chocs arrière…" value="'+esc(existing.damageLocation||'')+'"><div class="grid" style="margin-top:8px"><div><label for="dspDamageDate">Date du constat *</label><input id="dspDamageDate" type="date" required value="'+esc(existing.damageDate||localDate())+'"></div><div><label for="dspDamageTime">Heure du constat *</label><input id="dspDamageTime" type="time" required value="'+esc(existing.damageTime||localTime())+'"></div></div><p style="font-size:12px;color:#64748b;margin:10px 0 0">La date et l’heure sont préremplies, mais tu peux les corriger si nécessaire.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button type="button" id="dspDamageConfirm" style="flex:1;background:#b91c1c;color:#fff">Valider le dégât</button><button type="button" id="dspDamageCancel" class="secondary">Annuler</button></div><div id="dspDamageError" role="alert" style="color:#b91c1c;font-weight:700;margin-top:8px;min-height:18px"></div></div></section>';
+      document.body.appendChild(overlay);
+      const close=value=>{overlay.remove();resolve(value);};
+      overlay.querySelector('#dspDamageCancel').onclick=()=>close(null);
+      overlay.querySelector('#dspDamageConfirm').onclick=()=>{
+        const location=overlay.querySelector('#dspDamageLocation').value.trim();
+        const date=overlay.querySelector('#dspDamageDate').value;
+        const time=overlay.querySelector('#dspDamageTime').value;
+        if(!location||!date||!time){overlay.querySelector('#dspDamageError').textContent='Les trois informations sont obligatoires.';return;}
+        close({damageLocation:location,damageDate:date,damageTime:time});
+      };
+      overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close(null)}});
+      overlay.querySelector('#dspDamageLocation').focus();
+    });
+  }
+  window.openDamageDetailModal=openDamageDetailModal;
+  function damageListHtml(){
+    const rows=(Array.isArray(draftMarks)?draftMarks:[]).filter(m=>m.damageLocation||m.damageDate||m.damageTime);
+    if(!rows.length)return '<p class="muted small">Aucun détail de dégât saisi pour le moment.</p>';
+    return '<ul style="padding-left:20px;margin:6px 0">'+rows.map((m,i)=>'<li style="margin:7px 0"><b>'+(i+1)+'. '+esc(m.type||'Dégât')+'</b> — '+esc(labels[m.view]||m.view||'Vue non précisée')+'<br><span class="small">Lieu : '+esc(m.damageLocation||'—')+' · Date : '+esc(m.damageDate||'—')+' · Heure : '+esc(m.damageTime||'—')+'</span></li>').join('')+'</ul>';
+  }
+  function refreshDamageList(){
+    const box=document.getElementById('damageDetailsList');
+    if(box)box.innerHTML='<h3 style="color:#991b1b;margin:12px 0 4px">Détails des dégâts ('+(draftMarks||[]).filter(m=>m.damageLocation).length+')</h3>'+damageListHtml();
+  }
+  const oldRenderDrawing=window.renderDrawing;
+  window.renderDrawing=function(){
+    if(typeof oldRenderDrawing==='function')oldRenderDrawing();
+    const svg=document.getElementById('markSvg');
+    if(!svg)return;
+    svg.onclick=async function(e){
+      const rect=svg.getBoundingClientRect();
+      const x=(e.clientX-rect.left)/rect.width*500;
+      const y=(e.clientY-rect.top)/rect.height*340;
+      const current=(draftMarks||[]).filter(m=>m.view===activeView&&m.x!==null&&m.y!==null);
+      const hit=current.map(m=>({m:m,d:Math.hypot(m.x-x,m.y-y)})).sort((a,b)=>a.d-b.d)[0];
+      if(hit&&hit.d<18){
+        const index=draftMarks.indexOf(hit.m);
+        if(index>=0)draftMarks.splice(index,1);
+        refreshDamageList();window.renderDrawing();return;
+      }
+      const detail=await openDamageDetailModal();
+      if(!detail)return;
+      draftMarks.push(Object.assign({view:activeView,x:x,y:y,type:defectType,color:({'cassé':'#ef2929','rayé':'#eab308','manquant':'#22c55e','non fonctionnel':'#111827'}[defectType]||'#dc2626')},detail));
+      const status=document.getElementById('checkStatus');
+      if(status)status.value='Dégâts';
+      refreshDamageList();window.renderDrawing();
+    };
+    refreshDamageList();
+  };
+  const oldOpenDetail=window.openDetail;
+  window.openDetail=function(id){
+    oldOpenDetail(id);
+    const help=document.getElementById('markHelp');
+    if(help&&!document.getElementById('damageDetailsList')){
+      const box=document.createElement('section');box.id='damageDetailsList';box.className='damage';help.insertAdjacentElement('afterend',box);
+    }
+    const status=document.getElementById('checkStatus');
+    let previous=status?status.value:'OK';
+    if(status)status.onchange=async function(){
+      if(this.value==='Dégâts'&&!(draftMarks||[]).length){
+        const detail=await openDamageDetailModal();
+        if(!detail){this.value=previous;return;}
+        draftMarks.push(Object.assign({view:'non précisée',x:null,y:null,type:'Dégât signalé',color:'#dc2626',generalDamage:true},detail));
+        refreshDamageList();window.renderDrawing();
+      }else if(this.value==='OK'&&(draftMarks||[]).length){
+        alert('Des dégâts sont déjà renseignés. Supprime les repères concernés avant de passer le contrôle à OK.');
+        this.value='Dégâts';return;
+      }
+      previous=this.value;
+    };
+    refreshDamageList();
+  };
+  const oldSaveCheck=window.saveCheck;
+  window.saveCheck=async function(){
+    const status=document.getElementById('checkStatus');
+    if(status&&status.value==='Dégâts'&&!(draftMarks||[]).length){
+      const detail=await openDamageDetailModal();
+      if(!detail)return;
+      draftMarks.push(Object.assign({view:'non précisée',x:null,y:null,type:'Dégât signalé',color:'#dc2626',generalDamage:true},detail));
+    }
+    if(status&&status.value==='OK'&&(draftMarks||[]).length){alert('Un ou plusieurs dégâts sont renseignés. Le statut doit être « Dégâts ».');return;}
+    if((draftMarks||[]).some(m=>!m.damageLocation||!m.damageDate||!m.damageTime)){alert('Chaque dégât doit comporter un lieu, une date et une heure.');return;}
+    return oldSaveCheck();
+  };
+  const oldStartCheck=window.startCheck;
+  window.startCheck=function(){
+    window.dailyDamageDetails={};
+    oldStartCheck();
+    document.querySelectorAll('#dailyList .veh').forEach(card=>{
+      const select=card.querySelector('select');
+      if(!select)return;
+      const id=card.getAttribute('data-vehicle-id');
+      select.onchange=async function(){
+        window.dailyDraft[id]=this.value;
+        if(this.value==='Dégâts'){
+          const detail=await openDamageDetailModal();
+          if(!detail){this.value='À contrôler';window.dailyDraft[id]='À contrôler';delete window.dailyDamageDetails[id];return;}
+          window.dailyDamageDetails[id]=detail;
+          let info=card.querySelector('.daily-damage-info');
+          if(!info){info=document.createElement('p');info.className='daily-damage-info';info.style.cssText='margin:8px 0;color:#991b1b;font-size:13px;font-weight:700';card.appendChild(info);}
+          info.textContent='Dégât renseigné : '+detail.damageLocation+' · '+detail.damageDate+' à '+detail.damageTime;
+        }else{
+          delete window.dailyDamageDetails[id];
+          const info=card.querySelector('.daily-damage-info');if(info)info.remove();
+        }
+      };
+    });
+  };
+  const oldSaveDaily=window.saveDailyChecks;
+  window.saveDailyChecks=async function(){
+    const selected=vehicles.filter(v=>window.dailyDraft[v.id]&&window.dailyDraft[v.id]!=='À contrôler');
+    for(const v of selected){
+      if(window.dailyDraft[v.id]==='Dégâts'&&!window.dailyDamageDetails[v.id]){
+        alert('Renseigne le lieu, la date et l’heure du dégât pour '+v.name+'.');
+        const card=document.querySelector('#dailyList [data-vehicle-id="'+v.id+'"]');
+        const select=card&&card.querySelector('select');
+        if(select){select.value='Dégâts';select.dispatchEvent(new Event('change'));}
+        return;
+      }
+    }
+    return oldSaveDaily();
+  };
+})();
+</script>
+</body></html>';
  }
  window.shareDailyReport=async function(day){
    const rows=reportRowsForDay(day);
