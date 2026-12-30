@@ -1,8 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 1254 1254">
-  <defs>
-    <clipPath id="rounded">
-      <rect x="0" y="0" width="1254" height="1254" rx="118" ry="118"/>
-    </clipPath>
-  </defs>
-  <image x="0" y="0" width="1254" height="1254" preserveAspectRatio="none" clip-path="url(#rounded)" href="../file_0000000095fc81f492350b9a62299d30.png" xlink:href="../file_0000000095fc81f492350b9a62299d30.png"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="bg"><stop offset="0" stop-color="#071b3d"/><stop offset="1" stop-color="#020817"/></radialGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8ff27"/><stop offset="1" stop-color="#69d900"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<path d="M142 184 C176 132 256 115 323 145 C260 128 194 155 174 205 C153 257 190 311 255 329 C183 323 125 270 129 220 C130 207 134 194 142 184Z" fill="url(#green)" filter="url(#glow)"/>
+<text x="185" y="270" font-family="Arial,Helvetica,sans-serif" font-size="54" font-style="italic" font-weight="700" fill="#fff" letter-spacing="-2">multicourses</text>
+<circle cx="330" cy="210" r="6" fill="#9aff22"/>
+<path d="M142 350 H370" stroke="#1469cb" stroke-width="2" opacity=".8"/>
+<path d="M210 350 H302" stroke="#4aa7ff" stroke-width="4" filter="url(#glow)"/>
 </svg>
