@@ -431,7 +431,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
  const reportHasDamage=c=>{
    const status=String(c.status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
    const notes=String(window.cleanRepairNotes?window.cleanRepairNotes(c.notes):c.notes||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-   return status==='degats'||reportMarks(c).length>0||/(rayur|erafl|casse|fissur|bossel|degat|defaut|manquant|non fonctionnel|abim|endommag)/i.test(notes);
+   return status==='degats'||reportMarks(c).length>0||!!c.photo||/(rayur|erafl|casse|fissur|bossel|degat|defaut|manquant|non fonctionnel|abim|endommag)/i.test(notes);
  };
  const reportRowsForDay=day=>checks.filter(c=>historyDayKey(c)===day&&reportHasDamage(c)).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
  const reportColor=m=>/^#[0-9a-fA-F]{6}$/.test(m.color||'')?m.color:({'cassé':'#ef2929','rayé':'#eab308','manquant':'#22c55e','non fonctionnel':'#111827'}[m.type]||'#64748b');
@@ -489,6 +489,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
      const src=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
      if(src)await embedReportImage(src);
     }
+    if(c.photo)await embedReportImage(c.photo);
    }
    const html=buildDailyReport(day);
    const safeDay=String(day).replace(/[^0-9-]/g,'_');
@@ -507,23 +508,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
    setTimeout(()=>URL.revokeObjectURL(url),30000);
    alert('Le rapport des dégâts a été téléchargé. Ouvre-le depuis les téléchargements puis utilise Partager pour l’envoyer par e-mail.');
  };
- window.downloadDailyDamageReport=function(day){
-   const rows=reportRowsForDay(day);
-   if(!rows.length){alert('Aucun dégât déclaré pour cette journée.');return}
-   const html=buildDailyReport(day);
-   const safeDay=String(day).replace(/[^0-9-]/g,'_');
-   const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
-   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-   const url=URL.createObjectURL(blob);
-   const link=document.createElement('a');
-   link.href=url;
-   link.download=fileName;
-   link.style.display='none';
-   document.body.appendChild(link);
-   link.click();
-   link.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),120000);
- };
+
  const originalOpenHistoryDay=window.openHistoryDay;
  window.openHistoryDay=function(day){
    originalOpenHistoryDay(day);
@@ -870,42 +855,5 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
 })();
 </script>
 
-<script id="dsp-history-daily-report-button">
-(function(){
-  const originalOpenHistoryDay=window.openHistoryDay;
-  if(typeof originalOpenHistoryDay!=="function") return;
-  window.openHistoryDay=function(day){
-    originalOpenHistoryDay(day);
-    const box=document.getElementById("globalHistory");
-    if(!box) return;
-    box.querySelectorAll("#shareDailyReportBtn, #dspHistoryDailyReportButton").forEach(button=>button.remove());
-    const button=document.createElement("button");
-    button.id="dspHistoryDailyReportButton";
-    button.type="button";
-    button.className="secondary";
-    button.style.cssText="display:block;width:100%;margin:12px 0;padding:14px;font-weight:700";
-    button.textContent="Télécharger le rapport des dégâts du jour";
-    button.dataset.reportDay=String(day);
-    box.querySelector("h2")?.insertAdjacentElement("afterend",button) || box.prepend(button);
-  };
-  document.addEventListener("click",function(event){
-    const button=event.target.closest && event.target.closest("#dspHistoryDailyReportButton");
-    if(!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    const day=button.dataset.reportDay;
-    try{
-      if(typeof window.downloadDailyDamageReport!=="function"){
-        alert("Le téléchargement du rapport n'a pas pu démarrer : fonction indisponible. Recharge la page et réessaie.");
-        return;
-      }
-      window.downloadDailyDamageReport(day);
-    }catch(error){
-      console.error("Erreur téléchargement rapport dégâts :",error);
-      alert("Impossible de télécharger le rapport : "+(error && error.message ? error.message : "erreur inconnue"));
-    }
-  },true);
-})();
-</script>
+
 </body></html>
