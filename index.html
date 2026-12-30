@@ -824,4 +824,28 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
   };
 })();
 </script>
+
+<script id="dsp-history-daily-report-button">
+(function(){
+  const originalOpenHistoryDay=window.openHistoryDay;
+  if(typeof originalOpenHistoryDay!=="function") return;
+  window.openHistoryDay=function(day){
+    originalOpenHistoryDay(day);
+    const box=document.getElementById("globalHistory");
+    if(!box) return;
+    const existing=box.querySelector("#dspHistoryDailyReportButton");
+    if(existing) existing.remove();
+    const button=document.createElement("button");
+    button.id="dspHistoryDailyReportButton";
+    button.type="button";
+    button.className="secondary";
+    button.style.margin="8px 0 12px";
+    button.textContent="✉️ Envoyer les dégâts du jour par e-mail";
+    button.addEventListener("click",function(){ window.shareDailyReport(day); });
+    const heading=box.querySelector("h2");
+    if(heading) heading.insertAdjacentElement("afterend",button);
+    else box.prepend(button);
+  };
+})();
+</script>
 </body></html>
