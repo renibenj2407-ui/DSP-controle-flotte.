@@ -553,7 +553,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
         dailyDraft[id]=this.value;
         if(this.value==='Dégâts'){
           const detail=await openDamageDetailModal();
-          if(!detail){this.value='À contrôler';window.dailyDraft[id]='À contrôler';delete window.dailyDamageDetails[id];return;}
+          if(!detail){this.value='À contrôler';dailyDraft[id]='À contrôler';delete window.dailyDamageDetails[id];return;}
           window.dailyDamageDetails[id]=detail;
           let info=card.querySelector('.daily-damage-info');
           if(!info){info=document.createElement('p');info.className='daily-damage-info';info.style.cssText='margin:8px 0;color:#991b1b;font-size:13px;font-weight:700';card.appendChild(info);}
