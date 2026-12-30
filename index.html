@@ -273,7 +273,28 @@ window.openHistoryCheck=function(id){
 async function showAppAndLoad(session){if(!session){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return} $('auth').classList.add('hidden');$('app').classList.remove('hidden');await loadData()}
 async function start(){try{const {data,error}=await sb.auth.getSession();if(error)throw error;await showAppAndLoad(data.session)}catch(e){authMessage('Initialisation : '+(e.message||e));$('auth').classList.remove('hidden');$('app').classList.add('hidden')}}
 sb.auth.onAuthStateChange((_event,session)=>{if(_event==='SIGNED_IN'||_event==='TOKEN_REFRESHED')showAppAndLoad(session);else if(_event==='SIGNED_OUT')showAppAndLoad(null)});start();
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Service worker:',err)));}</script><script>
+</script><script>
+/* Vérification explicite des mises à jour PWA à chaque ouverture. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js', {
+        updateViaCache: 'none'
+      });
+      await registration.update();
+    } catch (err) {
+      console.warn('Mise à jour PWA :', err);
+    }
+  });
+}
+</script><script>
 /* Navigation DSP : bouton Retour de l'interface + bouton système Android */
 (function(){
   if (window.__dspNavigationInstalled) return;
