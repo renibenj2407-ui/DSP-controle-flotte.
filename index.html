@@ -510,6 +510,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
     refreshDamageList();
   };
   const oldOpenDetail=window.openDetail;
+  let detailPreviousStatus='OK';
   window.openDetail=function(id){
     oldOpenDetail(id);
     const help=document.getElementById('markHelp');
@@ -517,20 +518,51 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
       const box=document.createElement('section');box.id='damageDetailsList';box.className='damage';help.insertAdjacentElement('afterend',box);
     }
     const status=document.getElementById('checkStatus');
-    let previous=status?status.value:'OK';
-    if(status)status.onchange=async function(){
-      if(this.value==='Dégâts'&&!(draftMarks||[]).length){
+    detailPreviousStatus=status?status.value:'OK';
+    refreshDamageList();
+  };
+  document.addEventListener('change',async function(event){
+    const target=event.target;
+    if(target&&target.id==='checkStatus'){
+      if(target.value==='Dégâts'&&!(draftMarks||[]).length){
         const detail=await openDamageDetailModal();
-        if(!detail){this.value=previous;return;}
+        if(!detail){target.value=detailPreviousStatus;return;}
         draftMarks.push(Object.assign({view:'non précisée',x:null,y:null,type:'Dégât signalé',color:'#dc2626',generalDamage:true},detail));
         refreshDamageList();window.renderDrawing();
-      }else if(this.value==='OK'&&(draftMarks||[]).length){
+      }else if(target.value==='OK'&&(draftMarks||[]).length){
         alert('Des dégâts sont déjà renseignés. Supprime les repères concernés avant de passer le contrôle à OK.');
-        this.value='Dégâts';return;
+        target.value='Dégâts';return;
       }
-      previous=this.value;
-    };
-    refreshDamageList();
+      detailPreviousStatus=target.value;
+      return;
+    }
+    if(!target||!target.matches('#dailyList .veh select')||!Array.from(target.options||[]).some(option=>option.value==='Dégâts'))return;
+    const card=target.closest('.veh');
+    if(!card)return;
+    const id=card.getAttribute('data-vehicle-id');
+    const previous=target.dataset.previousStatus||'À contrôler';
+    dailyDraft[id]=target.value;
+    if(target.value==='Dégâts'){
+      const detail=await openDamageDetailModal();
+      if(!detail){target.value=previous;dailyDraft[id]=previous;delete window.dailyDamageDetails[id];return;}
+      window.dailyDamageDetails[id]=detail;
+      target.dataset.previousStatus='Dégâts';
+      let info=card.querySelector('.daily-damage-info');
+      if(!info){info=document.createElement('p');info.className='daily-damage-info';info.style.cssText='margin:8px 0;color:#991b1b;font-size:13px;font-weight:700';card.appendChild(info);}
+      info.textContent='Dégât renseigné : '+detail.damageLocation+' · '+detail.damageDate+' à '+detail.damageTime+' · Réponse chauffeur : '+({oui:'Oui',non:'Non',inconnu:'Ne sait pas'}[detail.driverAdmission]||'');
+    }else{
+      target.dataset.previousStatus=target.value;
+      delete window.dailyDamageDetails[id];
+      const info=card.querySelector('.daily-damage-info');if(info)info.remove();
+    }
+  });
+  const oldStartCheck=window.startCheck;
+  window.startCheck=function(){
+    window.dailyDamageDetails={};
+    oldStartCheck();
+    document.querySelectorAll('#dailyList .veh select').forEach(select=>{
+      if(Array.from(select.options||[]).some(option=>option.value==='Dégâts'))select.dataset.previousStatus=select.value;
+    });
   };
   const oldSaveCheck=window.saveCheck;
   window.saveCheck=async function(){
