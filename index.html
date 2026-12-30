@@ -263,7 +263,17 @@ window.openHistoryDay=function(day){
   const btn=document.createElement('button');
   btn.id='shareDailyReportBtn';btn.type='button';btn.style.cssText='display:block;width:100%;margin:14px 0;padding:14px;font-weight:800;background:#123b68;color:#fff;border-radius:10px';
   btn.textContent='✉️ Envoyer les dégâts du jour par e-mail';
-  btn.onclick=()=>window.shareDailyReport(day);
+  btn.addEventListener('click',function(event){
+    event.preventDefault();
+    event.stopPropagation();
+    try{
+      if(typeof window.shareDailyReport!=='function')throw new Error('La fonction de téléchargement du rapport n’est pas chargée.');
+      window.shareDailyReport(day);
+    }catch(error){
+      console.error('Erreur au clic sur le rapport quotidien :',error);
+      alert('Le rapport n’a pas pu être téléchargé : '+(error&&error.message?error.message:'erreur inconnue')+'.');
+    }
+  });
   const heading=box.querySelector('h2');
   if(heading)heading.insertAdjacentElement('afterend',btn);else box.prepend(btn);
 };
@@ -480,15 +490,25 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
 </body></html>';
  }
  window.shareDailyReport=function(day){
-   const rows=reportRowsForDay(day);
-   if(!rows.length){alert('Aucun dégât déclaré à envoyer pour cette journée.');return}
-   const html=buildDailyReport(day);
-   const safeDay=String(day).replace(/[^0-9-]/g,'_');
-   const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
-   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-   const url=URL.createObjectURL(blob);
-   const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   try{
+     const rows=reportRowsForDay(day);
+     if(!rows.length){alert('Aucun dégât déclaré pour cette journée.');return}
+     const html=buildDailyReport(day);
+     const safeDay=String(day).replace(/[^0-9-]/g,'_');
+     const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
+     const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+     const url=URL.createObjectURL(blob);
+     const a=document.createElement('a');
+     a.href=url;
+     a.download=fileName;
+     a.style.display='none';
+     document.body.appendChild(a);
+     a.click();
+     setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},60000);
+   }catch(error){
+     console.error('Erreur de génération/téléchargement du rapport :',error);
+     alert('Impossible de générer ou télécharger le rapport : '+(error&&error.message?error.message:'erreur inconnue')+'.');
+   }
  };
 
 })();
