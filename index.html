@@ -480,35 +480,56 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
  }
  window.shareDailyReport=async function(day){
    const rows=reportRowsForDay(day);
-   if(!rows.length){alert('Aucun dégât déclaré à envoyer pour cette journée.');return}
-   for(const c of rows){
-    const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));
-    const modelViews=photos[v?.model||'']||{};
-    const marks=reportMarks(c);
-    for(const view of Object.keys(reportLabels)){
-     if(!marks.some(m=>m.view===view))continue;
-     const src=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
-     if(src)await embedReportImage(src);
+   if(!rows.length){alert('Aucun dégât déclaré pour cette journée.');return}
+   const previous=document.getElementById('dspReportDownloadOverlay');
+   if(previous)previous.remove();
+   const overlay=document.createElement('div');
+   overlay.id='dspReportDownloadOverlay';
+   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:18px';
+   overlay.innerHTML='<div style="background:#fff;color:#172033;width:100%;max-width:460px;border-radius:14px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.3)"><h2 style="margin:0 0 10px;color:#123b68">Rapport des dégâts</h2><p id="dspReportDownloadStatus" style="margin:0 0 16px">Préparation des '+rows.length+' déclaration(s) et des photos…</p><div id="dspReportDownloadAction"></div><button type="button" id="dspReportDownloadClose" class="secondary" style="width:100%;margin-top:12px">Fermer</button></div>';
+   document.body.appendChild(overlay);
+   overlay.querySelector('#dspReportDownloadClose').addEventListener('click',()=>overlay.remove());
+   const status=overlay.querySelector('#dspReportDownloadStatus');
+   const action=overlay.querySelector('#dspReportDownloadAction');
+   try{
+    let imageCount=0;
+    for(const c of rows){
+     const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));
+     const modelViews=photos[v?.model||'']||{};
+     const marks=reportMarks(c);
+     for(const view of Object.keys(reportLabels)){
+      if(!marks.some(m=>m.view===view))continue;
+      const src=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
+      if(src){await embedReportImage(src);imageCount++;}
+     }
+     if(c.photo){await embedReportImage(c.photo);imageCount++;}
+     status.textContent='Préparation du rapport… '+imageCount+' image(s) traitée(s) sur les déclarations.';
     }
-    if(c.photo)await embedReportImage(c.photo);
+    const html=buildDailyReport(day);
+    const safeDay=String(day).replace(/[^0-9-]/g,'_');
+    const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    status.textContent=rows.length+' déclaration(s) de dégâts intégrée(s). Le fichier est prêt.';
+    action.innerHTML='';
+    const download=document.createElement('a');
+    download.href=url;
+    download.download=fileName;
+    download.textContent='⬇️ Télécharger le rapport complet';
+    download.style.cssText='display:block;text-align:center;text-decoration:none;background:#123b68;color:#fff;padding:15px 12px;border-radius:10px;font-weight:800;font-size:16px';
+    action.appendChild(download);
+    const hint=document.createElement('p');
+    hint.textContent='Appuie sur le bouton ci-dessus pour enregistrer le fichier sur ton téléphone. Tu pourras ensuite le joindre à ton e-mail.';
+    hint.style.cssText='font-size:13px;color:#475569;margin:12px 0 0';
+    action.appendChild(hint);
+    overlay.dataset.reportUrl=url;
+    overlay.querySelector('#dspReportDownloadClose').addEventListener('click',()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true});
+   }catch(error){
+    console.error('Erreur de préparation du rapport journalier',error);
+    status.textContent='Le rapport n’a pas pu être préparé : '+(error&&error.message?error.message:'erreur inconnue')+'. Ferme cette fenêtre et réessaie.';
+    action.innerHTML='';
    }
-   const html=buildDailyReport(day);
-   const safeDay=String(day).replace(/[^0-9-]/g,'_');
-   const fileName='Rapport_Degats_Multicourses_'+safeDay+'.html';
-   const file=new File([html],fileName,{type:'text/html;charset=utf-8'});
-   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-   const url=URL.createObjectURL(blob);
-   const a=document.createElement('a');
-   a.href=url;
-   a.download=fileName;
-   a.setAttribute('download',fileName);
-   a.style.display='none';
-   document.body.appendChild(a);
-   a.click();
-   a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),60000);
-   alert('Le rapport complet a été téléchargé. Tu le retrouveras dans les téléchargements du téléphone ; tu pourras ensuite le partager par e-mail.');
- };
+ }
  const originalOpenHistoryDay=window.openHistoryDay;
  window.openHistoryDay=function(day){
    originalOpenHistoryDay(day);
