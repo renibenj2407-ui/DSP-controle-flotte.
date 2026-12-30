@@ -1,0 +1,62 @@
+name: Publish DSP PWA on GitHub Pages
+
+on:
+  push:
+    branches:
+      - dsp-pages-host
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'assets/**'
+      - 'icons/**'
+      - 'file_0000000095fc81f492350b9a62299d30.png'
+      - 'file_00000000a09c8210bbd0b477977b06c0.png'
+      - 'file_0000000085b881f488ccb55020b13dba.png'
+      - '01_face_avant.jpg'
+      - '02_face_arriere.jpg'
+      - '05_interieur_tableau_de_bord.jpg'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dsp-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout application source
+        uses: actions/checkout@v4
+      - name: Prepare clean website folder
+        run: |
+          mkdir -p _site/assets _site/icons
+          cp index.html sw.js manifest.webmanifest _site/
+          cp -R assets/. _site/assets/
+          cp -R icons/. _site/icons/
+          cp file_0000000095fc81f492350b9a62299d30.png file_00000000a09c8210bbd0b477977b06c0.png file_0000000085b881f488ccb55020b13dba.png 01_face_avant.jpg 02_face_arriere.jpg 05_interieur_tableau_de_bord.jpg _site/
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4
