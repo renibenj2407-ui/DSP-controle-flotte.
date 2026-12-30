@@ -12,9 +12,9 @@
   "theme_color": "#17243d",
   "icons": [
     {
-      "src": "file_0000000095fc81f492350b9a62299d30.png",
-      "sizes": "any",
-      "type": "image/png",
+      "src": "./icons/dsp-launch-rounded.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]
