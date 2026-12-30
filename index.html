@@ -53,7 +53,8 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-ra
 </section>
 <div id="detail" class="panel hidden"></div>
 <section id="dailyPane" class="panel hidden"><h2>Contrôle quotidien</h2><div class="muted" id="checkDate"></div><label>Nom du DSP qui effectue le contrôle *</label><input id="dailyInspector" placeholder="Votre nom" required><label>Nom du chauffeur *</label><input id="dailyDriver" placeholder="Nom et prénom du chauffeur" required autocomplete="name"><div id="dailyList" class="list"></div><div class="actions"><button onclick="saveDailyChecks()">Enregistrer les contrôles du jour</button><button class="secondary" onclick="closeDaily()">Retour</button></div></section>
-</section></main><div class="foot">DSP — Contrôle flotte</div><script>const IS_DSP_TEST_HOST=window.location.hostname.toLowerCase().endsWith('dsp-control-flotte-v3-preview.netlify.app');
+</section></main><div class="foot">DSP — Contrôle flotte</div><script>const DSP_HOST=window.location.hostname.toLowerCase();
+const IS_DSP_TEST_HOST=DSP_HOST.endsWith('dsp-control-flotte-v3-preview.netlify.app')||(DSP_HOST.endsWith('euphonious-taffy-9c51a2.netlify.app')&&DSP_HOST!=='euphonious-taffy-9c51a2.netlify.app');
 const SUPABASE_URL=IS_DSP_TEST_HOST?'https://aqnhaqjxjvvlobhktlvn.supabase.co':'https://ibvytlkuzhfsgtznwfix.supabase.co';
 const SUPABASE_KEY=IS_DSP_TEST_HOST?'sb_publishable_KcR72D7D0XYXG8nmHabetA_PPFekKWm':'sb_publishable_kZHkPTuo-yRHMdYIgTYu3g_Jk83bLAG';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
