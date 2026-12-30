@@ -513,8 +513,9 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
      const marks=reportMarks(c);
      const views=Object.keys(reportLabels).map(view=>{
        const vm=marks.filter(m=>m.view===view);
-       if(!vm.length)return '';
-       const originalSrc=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';const src=reportImageCache.get(originalSrc)||originalSrc;
+       const originalSrc=(view==='droite'?(modelViews.droite||modelViews.gauche):modelViews[view])||'';
+       if(!vm.length&&!originalSrc)return '';
+       const src=reportImageCache.get(originalSrc)||originalSrc;
        const pins=vm.map(m=>'<circle cx="'+Math.max(0,Math.min(500,Number(m.x)||0))+'" cy="'+Math.max(0,Math.min(340,Number(m.y)||0))+'" r="10" fill="'+reportColor(m)+'" stroke="#fff" stroke-width="2"/>').join('');
        return '<section><h4>'+reportLabels[view]+'</h4>'+(src?'<div class="vehicle-view"><img src="'+reportEscape(src)+'" alt="'+reportLabels[view]+'"><svg viewBox="0 0 500 340">'+pins+'</svg></div>':'<p>Visuel du véhicule non disponible pour cette vue.</p>')+'</section>';
      }).join('');
