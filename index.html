@@ -448,18 +448,21 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
  const reportRowsForDay=day=>checks.filter(c=>historyDayKey(c)===day&&reportHasDamage(c)).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
  const reportColor=m=>/^#[0-9a-fA-F]{6}$/.test(m.color||'')?m.color:({'cassé':'#ef2929','rayé':'#eab308','manquant':'#22c55e','non fonctionnel':'#111827'}[m.type]||'#64748b');
  const reportImageCache=new Map();
+ async function reportBlobToDataUrl(blob){
+  return await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(reader.error||new Error('Lecture image impossible'));
+   reader.readAsDataURL(blob);
+  });
+ }
  async function embedReportImage(src){
   if(!src||/^data:/i.test(src)||reportImageCache.has(src))return reportImageCache.get(src)||src;
   try{
-   const response=await fetch(src,{mode:'cors',cache:'force-cache'});
+   const absoluteSrc=new URL(src,document.baseURI).href;
+   const response=await fetch(absoluteSrc,{mode:'cors',credentials:'same-origin',cache:'force-cache'});
    if(!response.ok)throw new Error('HTTP '+response.status);
-   const blob=await response.blob();
-   const dataUrl=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onload=()=>resolve(reader.result);
-    reader.onerror=()=>reject(reader.error||new Error('Lecture image impossible'));
-    reader.readAsDataURL(blob);
-   });
+   const dataUrl=await reportBlobToDataUrl(await response.blob());
    reportImageCache.set(src,dataUrl);
    return dataUrl;
   }catch(error){
@@ -467,6 +470,25 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
    reportImageCache.set(src,src);
    return src;
   }
+ }
+ async function embedReportCheckPhoto(check){
+  const original=check.photo||'';
+  if(!original)return '';
+  if(check.photo_url&&String(check.photo_url).startsWith('storage://')){
+   try{
+    const path=String(check.photo_url).slice('storage://'.length);
+    const {data,error}=await sb.storage.from('check-photos').download(path);
+    if(error)throw error;
+    if(data){
+     const dataUrl=await reportBlobToDataUrl(data);
+     reportImageCache.set(original,dataUrl);
+     return dataUrl;
+    }
+   }catch(error){
+    console.warn('Photo du contrôle non intégrée via Storage :',check.id,error);
+   }
+  }
+  return await embedReportImage(original);
  }
  async function buildDailyReport(day){
    const rows=reportRowsForDay(day);
@@ -480,7 +502,10 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
      });
      if(c.photo)imageSources.add(c.photo);
    });
-   await Promise.all(Array.from(imageSources).map(src=>embedReportImage(src)));
+   await Promise.all([
+    ...Array.from(imageSources).map(src=>embedReportImage(src)),
+    ...rows.filter(c=>c.photo).map(c=>embedReportCheckPhoto(c))
+   ]);
    const detail=rows.map((c,index)=>{
      const v=vehicles.find(x=>String(x.id)===String(c.vehicleId));
      const model=v?.model||'';
