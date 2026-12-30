@@ -576,30 +576,6 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
     if((draftMarks||[]).some(m=>!m.damageLocation||!m.damageDate||!m.damageTime)){alert('Chaque dégât doit comporter un lieu, une date et une heure.');return;}
     return oldSaveCheck();
   };
-  const oldStartCheck=window.startCheck;
-  window.startCheck=function(){
-    window.dailyDamageDetails={};
-    oldStartCheck();
-    document.querySelectorAll('#dailyList .veh').forEach(card=>{
-      const select=card.querySelector('select');
-      if(!select)return;
-      const id=card.getAttribute('data-vehicle-id');
-      select.onchange=async function(){
-        dailyDraft[id]=this.value;
-        if(this.value==='Dégâts'){
-          const detail=await openDamageDetailModal();
-          if(!detail){this.value='À contrôler';dailyDraft[id]='À contrôler';delete window.dailyDamageDetails[id];return;}
-          window.dailyDamageDetails[id]=detail;
-          let info=card.querySelector('.daily-damage-info');
-          if(!info){info=document.createElement('p');info.className='daily-damage-info';info.style.cssText='margin:8px 0;color:#991b1b;font-size:13px;font-weight:700';card.appendChild(info);}
-          info.textContent='Dégât renseigné : '+detail.damageLocation+' · '+detail.damageDate+' à '+detail.damageTime;
-        }else{
-          delete window.dailyDamageDetails[id];
-          const info=card.querySelector('.daily-damage-info');if(info)info.remove();
-        }
-      };
-    });
-  };
   const oldSaveDaily=window.saveDailyChecks;
   window.saveDailyChecks=async function(){
     const selected=vehicles.filter(v=>dailyDraft[v.id]&&dailyDraft[v.id]!=='À contrôler');
