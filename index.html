@@ -53,7 +53,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-ra
 </section>
 <div id="detail" class="panel hidden"></div>
 <section id="dailyPane" class="panel hidden"><h2>Contrôle quotidien</h2><div class="muted" id="checkDate"></div><label>Nom du DSP qui effectue le contrôle *</label><input id="dailyInspector" placeholder="Votre nom" required><label>Nom du chauffeur *</label><input id="dailyDriver" placeholder="Nom et prénom du chauffeur" required autocomplete="name"><div id="dailyList" class="list"></div><div class="actions"><button onclick="saveDailyChecks()">Enregistrer les contrôles du jour</button><button class="secondary" onclick="closeDaily()">Retour</button></div></section>
-</section></main><div class="foot">DSP — Contrôle flotte</div><script>const IS_DSP_TEST_HOST=/(^|\\.)dsp-control-flotte-v3-preview\\.netlify\\.app$/i.test(window.location.hostname);
+</section></main><div class="foot">DSP — Contrôle flotte</div><script>const IS_DSP_TEST_HOST=window.location.hostname.toLowerCase().endsWith('dsp-control-flotte-v3-preview.netlify.app');
 const SUPABASE_URL=IS_DSP_TEST_HOST?'https://aqnhaqjxjvvlobhktlvn.supabase.co':'https://ibvytlkuzhfsgtznwfix.supabase.co';
 const SUPABASE_KEY=IS_DSP_TEST_HOST?'sb_publishable_KcR72D7D0XYXG8nmHabetA_PPFekKWm':'sb_publishable_kZHkPTuo-yRHMdYIgTYu3g_Jk83bLAG';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -549,7 +549,7 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
       if(!select)return;
       const id=card.getAttribute('data-vehicle-id');
       select.onchange=async function(){
-        window.dailyDraft[id]=this.value;
+        dailyDraft[id]=this.value;
         if(this.value==='Dégâts'){
           const detail=await openDamageDetailModal();
           if(!detail){this.value='À contrôler';window.dailyDraft[id]='À contrôler';delete window.dailyDamageDetails[id];return;}
@@ -566,9 +566,9 @@ window.openHistoryCheck=function(id){window.renderHistoryCheckView(id,'avant');}
   };
   const oldSaveDaily=window.saveDailyChecks;
   window.saveDailyChecks=async function(){
-    const selected=vehicles.filter(v=>window.dailyDraft[v.id]&&window.dailyDraft[v.id]!=='À contrôler');
+    const selected=vehicles.filter(v=>dailyDraft[v.id]&&dailyDraft[v.id]!=='À contrôler');
     for(const v of selected){
-      if(window.dailyDraft[v.id]==='Dégâts'&&!window.dailyDamageDetails[v.id]){
+      if(dailyDraft[v.id]==='Dégâts'&&!window.dailyDamageDetails[v.id]){
         alert('Renseigne le lieu, la date et l’heure du dégât pour '+v.name+'.');
         const card=document.querySelector('#dailyList [data-vehicle-id="'+v.id+'"]');
         const select=card&&card.querySelector('select');
